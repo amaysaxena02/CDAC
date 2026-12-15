@@ -1,0 +1,8 @@
+nltk
+pandas
+numpy
+matplotlib
+scikit-learn
+spaCy
+BeautifulSoup4
+networkx

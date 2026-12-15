@@ -1,0 +1,36 @@
+
+# Data processing
+numpy
+pandas
+
+# NLP and prefix matching
+nltk
+marisa-trie
+
+# Machine learning and deep learning
+scikit-learn
+tensorflow
+
+# Backend API
+fastapi
+uvicorn[standard]
+pydantic
+
+# Frontend and API communication
+streamlit
+requests
+
+# Visualization
+matplotlib
+seaborn
+
+# Model persistence and utilities
+joblib
+tqdm
+python-dotenv
+
+# Notebooks and testing
+jupyterlab
+ipykernel
+pytest
+httpx
