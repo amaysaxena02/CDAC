@@ -1,2 +1,0 @@
-split,samples,prefix_length,top1_accuracy,top5_accuracy,mrr_at_5,coverage,mean_lookup_ms,p95_lookup_ms
-validation,20000,2,0.2861,0.52615,0.3780941666666667,0.95545,0.00057661,0.0009

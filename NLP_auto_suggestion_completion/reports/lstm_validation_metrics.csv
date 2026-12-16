@@ -1,2 +1,0 @@
-model,task,examples,top1_accuracy,top5_accuracy,mrr_at_5,encoded_perplexity,mean_latency_ms,p95_latency_ms
-LSTM,next_word,27907,0.12158239868133443,0.2570322858064285,0.17033958027257198,764.9336549129528,41.91130499893916,51.07208498520774
