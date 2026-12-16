@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      --surface: #ffffff;
+      --border: #dfe1e5;
+      --border-hover: #c6c9ce;
+      --text: #202124;
+      --muted: #70757a;
+      --ghost: rgba(32, 33, 36, 0.35);
+      --hover: #f1f3f4;
+      --active: #e8f0fe;
+      --accent: #1a73e8;
+      --badge-bg: #f1f3f4;
+      --badge-text: #5f6368;
+      --shadow: 0 4px 16px rgba(32, 33, 36, 0.14);
+      --shadow-idle: 0 1px 6px rgba(32, 33, 36, 0.08);
+    }
+
+    body.dark {
+      --surface: #202124;
+      --border: #3c4043;
+      --border-hover: #5f6368;
+      --text: #e8eaed;
+      --muted: #9aa0a6;
+      --ghost: rgba(232, 234, 237, 0.35);
+      --hover: #303134;
+      --active: #2c3545;
+      --accent: #8ab4f8;
+      --badge-bg: #303134;
+      --badge-text: #9aa0a6;
+      --shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      --shadow-idle: 0 1px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: transparent;
+      color: var(--text);
+      padding: 4px 4px 14px 4px;
+      overflow: hidden;
+    }
+
+    .search-container {
+      width: 100%;
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: var(--shadow-idle);
+      transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    .search-container:hover,
+    .search-container.focused,
+    .search-container.open {
+      box-shadow: var(--shadow);
+      border-color: transparent;
+    }
+
+    body.dark .search-container:hover,
+    body.dark .search-container.focused,
+    body.dark .search-container.open {
+      border-color: var(--border-hover);
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      padding: 0 14px 0 16px;
+      height: 48px;
+      gap: 10px;
+    }
+
+    .search-icon {
+      flex-shrink: 0;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+    }
+
+    .input-stack {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .input-layer {
+      width: 100%;
+      height: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 400;
+      letter-spacing: normal;
+      line-height: 48px;
+      padding: 0;
+    }
+
+    #ghost-input {
+      position: absolute;
+      left: 0;
+      top: 0;
+      color: var(--ghost);
+      pointer-events: none;
+      user-select: none;
+      z-index: 1;
+    }
+
+    #search-input {
+      position: relative;
+      color: var(--text);
+      caret-color: var(--accent);
+      z-index: 2;
+    }
+
+    #search-input::placeholder {
+      color: var(--muted);
+    }
+
+    .tab-hint {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--badge-text);
+      background: var(--badge-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 7px;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .tab-hint.visible {
+      display: inline-flex;
+    }
+
+    .clear-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .clear-btn:hover {
+      background: var(--hover);
+      color: var(--text);
+    }
+
+    .clear-btn.visible {
+      display: flex;
+    }
+
+    .divider {
+      display: none;
+      height: 1px;
+      margin: 0 16px;
+      background: var(--border);
+    }
+
+    .divider.visible {
+      display: block;
+    }
+
+    .suggestions-list {
+      display: none;
+      list-style: none;
+      padding: 6px 0 10px 0;
+    }
+
+    .suggestions-list.visible {
+      display: block;
+    }
+
+    .suggestion-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 18px 9px 16px;
+      cursor: pointer;
+      gap: 12px;
+      transition: background-color 0.06s ease;
+    }
+
+    .suggestion-item:hover,
+    .suggestion-item.active {
+      background: var(--hover);
+    }
+
+    .suggestion-item.active {
+      background: var(--active);
+    }
+
+    .suggestion-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .item-icon {
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .item-icon.personalized {
+      color: var(--accent);
+    }
+
+    .suggestion-text {
+      font-size: 15px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .suggestion-text strong {
+      font-weight: 600;
+    }
+
+    .suggestion-badge {
+      font-size: 11px;
+      color: var(--badge-text);
+      background: var(--badge-bg);
+      border-radius: 999px;
+      padding: 2px 8px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="search-container" id="container">
+    <div class="input-row">
+      <span class="search-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+      </span>
+
+      <div class="input-stack">
+        <input id="ghost-input" class="input-layer" type="text" readonly tabindex="-1" aria-hidden="true" />
+        <input
+          id="search-input"
+          class="input-layer"
+          type="text"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="Type to search... (Press Tab to autocomplete)"
+        />
+      </div>
+
+      <span id="tab-hint" class="tab-hint" title="Press Tab to accept completion">Tab ↹</span>
+      <button id="clear-btn" class="clear-btn" type="button" title="Clear search" aria-label="Clear search">✕</button>
+    </div>
+
+    <div id="divider" class="divider"></div>
+    <ul id="suggestions-list" class="suggestions-list" role="listbox"></ul>
+  </div>
+
+  <script>
+    const container = document.getElementById("container");
+    const searchInput = document.getElementById("search-input");
+    const ghostInput = document.getElementById("ghost-input");
+    const tabHint = document.getElementById("tab-hint");
+    const clearBtn = document.getElementById("clear-btn");
+    const divider = document.getElementById("divider");
+    const suggestionsList = document.getElementById("suggestions-list");
+
+    let phrases = [];
+    let bigrams = {};
+    let blocklist = new Set(["badword", "offensive"]);
+    let userHistory = {};
+    let topK = 6;
+
+    let suggestions = [];
+    let activeIndex = -1;
+    let dropdownOpen = false;
+    let seq = 0;
+    let lastExternalSeq = -1;
+
+    function sendMessage(type, payload) {
+      window.parent.postMessage(
+        Object.assign({ isStreamlitMessage: true, type: type }, payload),
+        "*"
+      );
+    }
+
+    function setFrameHeight() {
+      const h = Math.ceil(container.getBoundingClientRect().height) + 20;
+      sendMessage("streamlit:setFrameHeight", { height: Math.max(h, 68) });
+    }
+
+    function emitValue(query, action, selected) {
+      seq += 1;
+      sendMessage("streamlit:setComponentValue", {
+        value: {
+          query: query,
+          action: action,
+          selected: selected || null,
+          seq: seq,
+        },
+        dataType: "json",
+      });
+    }
+
+    function normalizeText(text) {
+      return text.toLowerCase().trim().replace(/\s+/g, " ");
+    }
+
+    function lowerBound(arr, target) {
+      let lo = 0;
+      let hi = arr.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (arr[mid][0] < target) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    }
+
+    function searchPrefix(prefix, limit) {
+      if (!prefix || phrases.length === 0) return [];
+      const results = [];
+      let idx = lowerBound(phrases, prefix);
+      while (idx < phrases.length && phrases[idx][0].startsWith(prefix)) {
+        results.push([phrases[idx][0], phrases[idx][1]]);
+        idx += 1;
+        if (results.length >= limit * 6 && results.length >= 120) break;
+      }
+      return results;
+    }
+
+    function computeSuggestions(rawText) {
+      const hasTrailingSpace = rawText.endsWith(" ");
+      const norm = normalizeText(rawText);
+      if (!norm) return [];
+
+      let rawCandidates = [];
+      let mode = "Trie";
+
+      if (hasTrailingSpace) {
+        mode = "Bigram";
+        const words = norm.split(" ");
+        const lastWord = words[words.length - 1];
+        const nextList = bigrams[lastWord] || [];
+        rawCandidates = nextList.map(([nextWord, score]) => [
+          `${norm} ${nextWord}`,
+          score,
+        ]);
+      } else {
+        rawCandidates = searchPrefix(norm, 100);
+        if (rawCandidates.length === 0) {
+          const words = norm.split(" ");
+          if (words.length > 1) {
+            const head = words.slice(0, -1).join(" ");
+            const tail = words[words.length - 1];
+            rawCandidates = searchPrefix(tail, 100).map(([cand, score]) => [
+              `${head} ${cand}`,
+              score,
+            ]);
+          }
+        }
+      }
+
+      const ranked = [];
+      for (const [candidate, baseScore] of rawCandidates) {
+        const candWords = candidate.toLowerCase().split(" ");
+        if (candWords.some((w) => blocklist.has(w))) continue;
+        const histCount = userHistory[candidate] || 0;
+        const finalScore = baseScore + histCount * 5.0;
+        ranked.push({
+          text: candidate,
+          mode: mode,
+          personalized: histCount > 0,
+          score: finalScore,
+        });
+      }
+
+      ranked.sort((a, b) => b.score - a.score);
+      return ranked.slice(0, topK);
+    }
+
+    function getGhostText() {
+      const val = searchInput.value;
+      if (!val || suggestions.length === 0) return "";
+      const lowerVal = val.toLowerCase();
+
+      for (const item of suggestions) {
+        const text = item.text || "";
+        if (text.toLowerCase().startsWith(lowerVal) && text.length > val.length) {
+          return val + text.slice(val.length);
+        }
+      }
+      return "";
+    }
+
+    function updateGhostAndHints() {
+      const val = searchInput.value;
+      clearBtn.classList.toggle("visible", val.length > 0);
+      const ghost = getGhostText();
+      ghostInput.value = ghost;
+      ghostInput.scrollLeft = searchInput.scrollLeft;
+      tabHint.classList.toggle("visible", ghost.length > 0);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatSuggestionHtml(typed, fullText) {
+      const lowerTyped = typed.toLowerCase();
+      const lowerFull = fullText.toLowerCase();
+      if (lowerTyped && lowerFull.startsWith(lowerTyped)) {
+        const prefix = escapeHtml(fullText.slice(0, typed.length));
+        const suffix = escapeHtml(fullText.slice(typed.length));
+        return `${prefix}<strong>${suffix}</strong>`;
+      }
+      return `<strong>${escapeHtml(fullText)}</strong>`;
+    }
+
+    function renderDropdown() {
+      suggestionsList.innerHTML = "";
+      const shouldShow = dropdownOpen && searchInput.value.trim().length > 0 && suggestions.length > 0;
+
+      container.classList.toggle("open", shouldShow);
+      divider.classList.toggle("visible", shouldShow);
+      suggestionsList.classList.toggle("visible", shouldShow);
+
+      if (shouldShow) {
+        suggestions.forEach((item, idx) => {
+          const li = document.createElement("li");
+          li.className = "suggestion-item" + (idx === activeIndex ? " active" : "");
+          li.setAttribute("role", "option");
+
+          const iconSvg = item.personalized
+            ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`
+            : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`;
+
+          li.innerHTML = `
+            <div class="suggestion-left">
+              <span class="item-icon ${item.personalized ? "personalized" : ""}">${iconSvg}</span>
+              <span class="suggestion-text">${formatSuggestionHtml(searchInput.value, item.text)}</span>
+            </div>
+            <span class="suggestion-badge">${escapeHtml(item.mode || "")}</span>
+          `;
+
+          li.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            submitSuggestion(item.text);
+          });
+
+          suggestionsList.appendChild(li);
+        });
+      }
+
+      updateGhostAndHints();
+      setFrameHeight();
+    }
+
+    function refreshSuggestions(openList) {
+      suggestions = computeSuggestions(searchInput.value);
+      activeIndex = -1;
+      if (openList !== undefined) {
+        dropdownOpen = openList;
+      }
+      renderDropdown();
+    }
+
+    function acceptInlineCompletion(text) {
+      searchInput.value = text;
+      userHistory[text] = (userHistory[text] || 0) + 1;
+      refreshSuggestions(true);
+      searchInput.focus();
+      searchInput.setSelectionRange(text.length, text.length);
+    }
+
+    function submitSuggestion(text) {
+      searchInput.value = text;
+      userHistory[text] = (userHistory[text] || 0) + 1;
+      dropdownOpen = false;
+      activeIndex = -1;
+      refreshSuggestions(false);
+      emitValue(text, "submit", text);
+      searchInput.focus();
+    }
+
+    searchInput.addEventListener("focus", () => {
+      container.classList.add("focused");
+      if (searchInput.value.trim().length > 0) {
+        refreshSuggestions(true);
+      }
+    });
+
+    searchInput.addEventListener("blur", () => {
+      container.classList.remove("focused");
+      dropdownOpen = false;
+      activeIndex = -1;
+      renderDropdown();
+    });
+
+    searchInput.addEventListener("input", () => {
+      refreshSuggestions(true);
+    });
+
+    searchInput.addEventListener("scroll", () => {
+      ghostInput.scrollLeft = searchInput.scrollLeft;
+    });
+
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        const ghost = getGhostText();
+        if (ghost) {
+          e.preventDefault();
+          acceptInlineCompletion(ghost);
+        }
+        return;
+      }
+
+      if (
+        e.key === "ArrowRight" &&
+        searchInput.selectionStart === searchInput.value.length &&
+        searchInput.selectionEnd === searchInput.value.length
+      ) {
+        const ghost = getGhostText();
+        if (ghost) {
+          e.preventDefault();
+          acceptInlineCompletion(ghost);
+          return;
+        }
+      }
+
+      if (e.key === "ArrowDown") {
+        if (suggestions.length > 0) {
+          e.preventDefault();
+          dropdownOpen = true;
+          activeIndex = (activeIndex + 1) % suggestions.length;
+          renderDropdown();
+        }
+        return;
+      }
+
+      if (e.key === "ArrowUp") {
+        if (suggestions.length > 0) {
+          e.preventDefault();
+          dropdownOpen = true;
+          activeIndex = activeIndex <= 0 ? suggestions.length - 1 : activeIndex - 1;
+          renderDropdown();
+        }
+        return;
+      }
+
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (activeIndex >= 0 && suggestions[activeIndex]) {
+          submitSuggestion(suggestions[activeIndex].text);
+        } else if (searchInput.value.trim()) {
+          submitSuggestion(searchInput.value.trim());
+        }
+        return;
+      }
+
+      if (e.key === "Escape") {
+        dropdownOpen = false;
+        activeIndex = -1;
+        renderDropdown();
+      }
+    });
+
+    tabHint.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      const ghost = getGhostText();
+      if (ghost) {
+        acceptInlineCompletion(ghost);
+      }
+    });
+
+    clearBtn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      searchInput.value = "";
+      suggestions = [];
+      activeIndex = -1;
+      dropdownOpen = false;
+      renderDropdown();
+      emitValue("", "clear", null);
+      searchInput.focus();
+    });
+
+    window.addEventListener("message", (event) => {
+      if (!event.data || event.data.type !== "streamlit:render") return;
+
+      const theme = event.data.theme;
+      if (theme && theme.base === "dark") {
+        document.body.classList.add("dark");
+      } else {
+        document.body.classList.remove("dark");
+      }
+
+      const args = event.data.args || {};
+      if (args.placeholder) {
+        searchInput.placeholder = args.placeholder;
+      }
+
+      if (args.model_data) {
+        if (Array.isArray(args.model_data.phrases)) {
+          phrases = args.model_data.phrases;
+        }
+        if (args.model_data.bigrams) {
+          bigrams = args.model_data.bigrams;
+        }
+        if (Array.isArray(args.model_data.blocklist)) {
+          blocklist = new Set(args.model_data.blocklist);
+        }
+      }
+
+      if (args.user_history && typeof args.user_history === "object") {
+        userHistory = Object.assign({}, args.user_history);
+      }
+      if (typeof args.top_k === "number") {
+        topK = args.top_k;
+      }
+
+      if (typeof args.external_seq === "number" && args.external_seq !== lastExternalSeq) {
+        lastExternalSeq = args.external_seq;
+        if (typeof args.external_value === "string" && args.external_seq > 0) {
+          searchInput.value = args.external_value;
+          refreshSuggestions(true);
+          searchInput.focus();
+          return;
+        }
+      }
+
+      refreshSuggestions(dropdownOpen);
+    });
+
+    sendMessage("streamlit:componentReady", { apiVersion: 1 });
+    setFrameHeight();
+  </script>
+</body>
+</html>

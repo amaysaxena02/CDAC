@@ -1,5 +1,6 @@
 import re
 import sqlite3
+import threading
 from collections import Counter, defaultdict
 import msvcrt
 import re
@@ -85,12 +86,14 @@ class AutoCompleteEngine:
         self.trie = PrefixTrie()
         self.lm = BigramLanguageModel()
         self.blocklist = set(blocklist or ["badword", "offensive"])
-        self.conn = sqlite3.connect(db_path)
-        self.conn.execute(
-            "CREATE TABLE IF NOT EXISTS user_history "
-            "(user_id TEXT, suggestion TEXT, count INTEGER, PRIMARY KEY (user_id, suggestion))"
-        )
-        self.conn.commit()
+        self._db_lock = threading.Lock()
+        self.conn = sqlite3.connect(db_path, check_same_thread=False)
+        with self._db_lock:
+            self.conn.execute(
+                "CREATE TABLE IF NOT EXISTS user_history "
+                "(user_id TEXT, suggestion TEXT, count INTEGER, PRIMARY KEY (user_id, suggestion))"
+            )
+            self.conn.commit()
 
     def fit(self, corpus: list[str]):
         self.lm.train(corpus)
@@ -102,18 +105,20 @@ class AutoCompleteEngine:
                     self.trie.insert(f"{words[i]} {words[i+1]}", freq=1)
 
     def _get_user(self, user_id: str, suggestion: str) -> float:
-        row = self.conn.execute(
-            "SELECT count FROM user_history WHERE user_id = ? AND suggestion = ?",
-            (user_id, suggestion),
+        with self._db_lock:
+            row = self.conn.execute(
+                "SELECT count FROM user_history WHERE user_id = ? AND suggestion = ?",
+                (str(user_id), str(suggestion)),
             ).fetchone()
         return float(row[0]) if row else 0.0
 
     def suggest(self, text: str, user_id: str = "default", top_k: int = 4) -> list[str]:
+        has_trailing_space = text.endswith(" ")
         text = normalize_text(text)
         if not text:
             return []
 
-        if text.endswith(" "):
+        if has_trailing_space:
             words = text.split()
             if not words:
                 return []
@@ -124,6 +129,14 @@ class AutoCompleteEngine:
             ]
         else:
             raw_candidates = self.trie.search_prefix(text, limit=100)
+            if not raw_candidates:
+                words = text.split()
+                if len(words) > 1:
+                    prefix_head = " ".join(words[:-1])
+                    raw_candidates = [
+                        (f"{prefix_head} {cand}", score)
+                        for cand, score in self.trie.search_prefix(words[-1], limit=100)
+                    ]
 
         ranked = []
         for candidate, base_score in raw_candidates:
@@ -138,16 +151,34 @@ class AutoCompleteEngine:
 
     def record_selection(self, user_id: str, chosen_suggestion: str):
         chosen_suggestion = normalize_text(chosen_suggestion)
+        if not chosen_suggestion:
+            return
         self.trie.insert(chosen_suggestion, freq=1)
-        self.conn.execute(
-            "INSERT INTO user_history (user_id, suggestion, count) VALUES (?, ?, 1) "
-            "ON CONFLICT(user_id, suggestion) DO UPDATE SET count = count + 1",
-            (user_id, chosen_suggestion),
+        with self._db_lock:
+            self.conn.execute(
+                "INSERT INTO user_history (user_id, suggestion, count) VALUES (?, ?, 1) "
+                "ON CONFLICT(user_id, suggestion) DO UPDATE SET count = count + 1",
+                (str(user_id), chosen_suggestion),
             )
-        self.conn.commit()
+            self.conn.commit()
+
+    def get_user_history(self, user_id: str, limit: int = 8) -> list[tuple[str, int]]:
+        with self._db_lock:
+            rows = self.conn.execute(
+                "SELECT suggestion, count FROM user_history WHERE user_id = ? "
+                "ORDER BY count DESC, suggestion ASC LIMIT ?",
+                (str(user_id), limit),
+            ).fetchall()
+        return [(row[0], int(row[1])) for row in rows]
+
+    def clear_user_history(self, user_id: str):
+        with self._db_lock:
+            self.conn.execute("DELETE FROM user_history WHERE user_id = ?", (str(user_id),))
+            self.conn.commit()
 
     def close(self):
-        self.conn.close()
+        with self._db_lock:
+            self.conn.close()
 
 
 def run_windows_live_demo(engine: AutoCompleteEngine):

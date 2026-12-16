@@ -1,0 +1,7 @@
+{
+  "context_length": 10,
+  "vocabulary_size": 20000,
+  "vocabulary_path": "data/processed/vocabulary.json",
+  "output": "logits",
+  "padding": "pre"
+}

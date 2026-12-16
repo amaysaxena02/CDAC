@@ -1,0 +1,20 @@
+{
+  "weights": {
+    "next_word": {
+      "Trie": 0,
+      "Bigram": 1,
+      "Trigram": 2,
+      "LSTM": 1
+    },
+    "prefix_completion": {
+      "Trie": 0,
+      "Bigram": 0,
+      "Trigram": 1,
+      "LSTM": 0
+    }
+  },
+  "rrf_constant": 10,
+  "max_suggestions": 5,
+  "context_length": 10,
+  "prefix_length_for_evaluation": 2
+}
