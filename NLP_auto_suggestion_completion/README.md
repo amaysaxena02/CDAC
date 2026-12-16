@@ -5,6 +5,10 @@ project provides a FastAPI backend and a Streamlit frontend. It can complete a
 partially typed word or suggest the next word, and includes a dashboard for
 comparing saved model evaluation results.
 
+## Preview
+
+![Smart Search autocomplete interface](assets/smart-search-preview.png)
+
 ## Features
 
 - Prefix completion and next-word suggestions.
